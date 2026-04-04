@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OP Smart Document Store</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif;}
+body{display:flex;background:#f4f6fb;}
+
+/* Sidebar */
+.sidebar{
+    width:260px;height:100vh;
+    background:#0d1b3d;color:white;padding:20px;
+}
+.logo{font-size:18px;font-weight:600;margin-bottom:30px;}
+.category-item{
+    background:#6c63ff;padding:10px;border-radius:8px;
+    display:flex;justify-content:space-between;
+}
+
+/* Main */
+.main{flex:1;padding:30px;}
+.topbar{display:flex;justify-content:space-between;margin-bottom:20px;}
+input{padding:10px;border-radius:8px;border:1px solid #ccc;width:60%;}
+button{padding:10px 15px;border:none;border-radius:8px;background:#6c63ff;color:white;cursor:pointer;}
+
+.empty{margin-top:50px;text-align:center;color:#777;}
+
+.doc{
+    background:white;padding:12px;margin-top:10px;
+    border-radius:10px;display:flex;justify-content:space-between;
+    align-items:center;
+}
+.actions button{
+    margin-left:5px;
+    padding:5px 8px;
+    font-size:12px;
+}
+
+/* Modal */
+.modal{
+    position:fixed;top:0;left:0;width:100%;height:100%;
+    background:rgba(0,0,0,0.6);
+    display:none;justify-content:center;align-items:center;
+}
+.modal-content{
+    background:white;padding:20px;border-radius:10px;
+    max-width:80%;max-height:80%;overflow:auto;
+}
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+    <div class="logo">OP Document Store</div>
+    <div class="category-item">
+        <span>All</span>
+        <span id="count">0</span>
+    </div>
+</div>
+
+<div class="main">
+    <div class="topbar">
+        <input type="text" id="search" placeholder="Search...">
+        <button onclick="upload()">Upload</button>
+        <input type="file" id="file" hidden>
+    </div>
+
+    <div id="list"></div>
+    <div id="empty" class="empty">No documents</div>
+</div>
+
+<!-- Viewer -->
+<div class="modal" id="viewer">
+    <div class="modal-content" id="viewerContent"></div>
+</div>
+
+<script>
+let docs = JSON.parse(localStorage.getItem("docs")) || [];
+
+// Upload
+function upload(){
+    document.getElementById("file").click();
+}
+
+document.getElementById("file").addEventListener("change", function(){
+    let file = this.files[0];
+    let reader = new FileReader();
+
+    reader.onload = function(e){
+        docs.push({
+            name:file.name,
+            type:file.type,
+            data:e.target.result
+        });
+        save();
+        render();
+    };
+
+    if(file) reader.readAsDataURL(file);
+});
+
+// Save
+function save(){
+    localStorage.setItem("docs", JSON.stringify(docs));
+}
+
+// Render
+function render(){
+    let list = document.getElementById("list");
+    let empty = document.getElementById("empty");
+    let count = document.getElementById("count");
+
+    list.innerHTML="";
+
+    if(docs.length===0){
+        empty.style.display="block";
+    } else {
+        empty.style.display="none";
+    }
+
+    docs.forEach((d,i)=>{
+        let div = document.createElement("div");
+        div.className="doc";
+
+        div.innerHTML = `
+        <span>📄 ${d.name}</span>
+        <div class="actions">
+            <button onclick="viewFile(${i})">View</button>
+            <button onclick="downloadFile(${i})">Download</button>
+            <button onclick="deleteFile(${i})">Delete</button>
+        </div>
+        `;
+
+        list.appendChild(div);
+    });
+
+    count.innerText = docs.length;
+}
+
+// View
+function viewFile(i){
+    let d = docs[i];
+    let viewer = document.getElementById("viewer");
+    let content = document.getElementById("viewerContent");
+
+    if(d.type.includes("image")){
+        content.innerHTML = `<img src="${d.data}" width="100%">`;
+    } 
+    else if(d.type.includes("pdf")){
+        content.innerHTML = `<iframe src="${d.data}" width="600" height="500"></iframe>`;
+    }
+    else{
+        content.innerHTML = `<a href="${d.data}" target="_blank">Open File</a>`;
+    }
+
+    viewer.style.display="flex";
+}
+
+// Close viewer
+document.getElementById("viewer").onclick = function(){
+    this.style.display="none";
+};
+
+// Download
+function downloadFile(i){
+    let d = docs[i];
+    let a = document.createElement("a");
+    a.href = d.data;
+    a.download = d.name;
+    a.click();
+}
+
+// Delete
+function deleteFile(i){
+    docs.splice(i,1);
+    save();
+    render();
+}
+
+// Search
+document.getElementById("search").addEventListener("input", function(){
+    let val = this.value.toLowerCase();
+    let items = document.querySelectorAll(".doc");
+
+    items.forEach(item=>{
+        item.style.display = item.innerText.toLowerCase().includes(val) ? "flex" : "none";
+    });
+});
+
+// Init
+render();
+</script>
+
+</body>
+</html>
